@@ -306,7 +306,7 @@ public class ChatBot : IChatBot
             var tempDir = _config.Server.TempPath;
             Directory.CreateDirectory(tempDir);
 
-            var tempFile = Path.Combine(tempDir, $"{Guid.NewGuid()}.mp3");
+            var tempFile = Path.Combine(tempDir, $"{Guid.NewGuid()}.ogg");
             await File.WriteAllBytesAsync(tempFile, audioContent);
 
             var transcription = await _openAiClient.TranscribeAudioAsync(tempFile);

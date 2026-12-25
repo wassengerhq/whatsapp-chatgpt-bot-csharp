@@ -1,8 +1,8 @@
 # WhatsApp ChatGPT AI Chatbot in C# 🤖
 
-**A general-purpose, customizable WhatsApp AI Chatbot in C# 🔷 that can understand text 📝, audio 🎵 and images 🖼️, and reply your clients 💬** about anything related to your business 🏢 directly on WhatsApp ✅. Powered by OpenAI GPT4o 🚀 (other models can be used too) and [Wassenger WhatsApp API](https://wassenger.com) 🔗.
+**A general-purpose, customizable WhatsApp AI Chatbot in C# 🔷 that can understand text 📝, audio 🎵 and images 🖼️, and reply your clients 💬** about anything related to your business 🏢 directly on WhatsApp ✅. Powered by OpenAI GPT-6 Luna 🚀 (other models can be used too) and [Wassenger WhatsApp API](https://wassenger.com) 🔗.
 
-**Now supports GPT-4o with text + audio + image input 📝🎵🖼️, audio responses 🔊**, and improved RAG with function calling 🛠️ and external API calls support 🌐
+**Now supports GPT-6 Luna with text + audio + image input 📝🎵🖼️, audio responses 🔊**, and improved RAG with function calling 🛠️ and external API calls support 🌐
 
 Find other AI Chatbot implementations in [Python](https://github.com/wassengerhq/whatsapp-chatgpt-bot-python), [Node.js](https://github.com/wassengerhq/whatsapp-chatgpt-bot) and [PHP](https://github.com/wassengerhq/whatsapp-chatgpt-bot-php)
 
@@ -93,8 +93,8 @@ API_KEY=your_wassenger_api_key_here
 # Required: OpenAI API key
 OPENAI_API_KEY=your_openai_api_key_here
 
-# OpenAI model to use (gpt-4o, gpt-4, gpt-3.5-turbo)
-OPENAI_MODEL=gpt-4o
+# OpenAI model to use. Older models may refuse the settings this bot sends.
+OPENAI_MODEL=gpt-6-luna
 
 # Required for local development: Ngrok auth token
 NGROK_TOKEN=your_ngrok_token_here

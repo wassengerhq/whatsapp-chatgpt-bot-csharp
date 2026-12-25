@@ -37,7 +37,12 @@ public class Program
 
         // Register HTTP clients with retry policies
         builder.Services.AddHttpClient<IOpenAIClient, OpenAIClient>()
-            .AddStandardResilienceHandler();
+            .AddStandardResilienceHandler(options =>
+            {
+                options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
+                options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
+                options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
+            });
 
         builder.Services.AddHttpClient<IWassengerClient, WassengerClient>()
             .AddStandardResilienceHandler();

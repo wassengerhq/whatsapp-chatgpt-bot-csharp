@@ -67,7 +67,7 @@ public class ApiConfig
     public string ApiKey { get; set; } = string.Empty;
     public string ApiBaseUrl { get; set; } = "https://api.wassenger.com/v1";
     public string OpenAiKey { get; set; } = string.Empty;
-    public string OpenAiModel { get; set; } = "gpt-4o";
+    public string OpenAiModel { get; set; } = "gpt-6-luna";
 }
 
 public class ServerConfig
@@ -86,7 +86,7 @@ public class FeaturesConfig
     public bool AudioOutput { get; set; } = true;
     public bool AudioOnly { get; set; } = false;
     public string Voice { get; set; } = "echo";
-    public double VoiceSpeed { get; set; } = 1.0;
+    public double VoiceSpeed { get; set; } = 1.0; // Not used: the current voice model has no speed setting
     public bool ImageInput { get; set; } = true;
 }
 
@@ -129,7 +129,7 @@ public static class BotConfigExtensions
                 ApiKey = Environment.GetEnvironmentVariable("API_KEY") ?? string.Empty,
                 ApiBaseUrl = Environment.GetEnvironmentVariable("API_URL") ?? "https://api.wassenger.com/v1",
                 OpenAiKey = Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? string.Empty,
-                OpenAiModel = Environment.GetEnvironmentVariable("OPENAI_MODEL") ?? "gpt-4o"
+                OpenAiModel = Environment.GetEnvironmentVariable("OPENAI_MODEL") ?? "gpt-6-luna"
             },
             Server = new ServerConfig
             {

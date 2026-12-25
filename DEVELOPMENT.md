@@ -80,9 +80,9 @@ Core bot functionality:
 
 OpenAI API integration:
 - Chat completions with function calling
-- Audio transcription (Whisper)
-- Text-to-speech generation
-- Image analysis (GPT-4V)
+- Audio transcription (`gpt-transcribe`)
+- Text-to-speech generation (`gpt-audio-1.5`)
+- Image analysis (`gpt-6-luna`)
 - Retry logic and error handling
 
 **Key Methods:**
@@ -212,7 +212,7 @@ The application uses environment variables for configuration:
 # API Configuration
 API_KEY=your_wassenger_api_key
 OPENAI_API_KEY=your_openai_api_key
-OPENAI_MODEL=gpt-4o
+OPENAI_MODEL=gpt-6-luna
 
 # Server Configuration
 PORT=8080
@@ -285,9 +285,9 @@ private static IAsyncPolicy<HttpResponseMessage> GetRetryPolicy()
 
 The OpenAI client supports:
 - Chat completions with function calling
-- Audio transcription (Whisper)
-- Text-to-speech (TTS)
-- Image analysis (GPT-4V)
+- Audio transcription (`gpt-transcribe`)
+- Text-to-speech (`gpt-audio-1.5`)
+- Image analysis (`gpt-6-luna`)
 
 ```csharp
 // Example: Chat completion with tools

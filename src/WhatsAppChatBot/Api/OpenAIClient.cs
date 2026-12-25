@@ -111,15 +111,15 @@ public class OpenAIClient : IOpenAIClient
             using var fileStream = File.OpenRead(audioFilePath);
             using var fileContent = new StreamContent(fileStream);
 
-            fileContent.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue("audio/ogg");
             form.Add(fileContent, "file", Path.GetFileName(audioFilePath));
-            form.Add(new StringContent("whisper-1"), "model");
-            form.Add(new StringContent("text"), "response_format");
+            form.Add(new StringContent("gpt-transcribe"), "model");
 
             var response = await _httpClient.PostAsync($"{_baseUrl}/audio/transcriptions", form);
             response.EnsureSuccessStatusCode();
 
-            var transcription = (await response.Content.ReadAsStringAsync()).Trim();
+            using var reply = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var transcription = reply.RootElement.GetProperty("text").GetString()?.Trim() ?? string.Empty;
 
             _logger.LogDebug("Audio transcribed successfully, length={Length}", transcription.Length);
             return string.IsNullOrEmpty(transcription) ? null : transcription;
@@ -138,26 +138,25 @@ public class OpenAIClient : IOpenAIClient
             _logger.LogDebug("Generating speech: text_length={Length}, voice={Voice}, speed={Speed}",
                 text.Length, voice, speed);
 
-            var requestData = new TextToSpeechRequest
+            var requestData = new
             {
-                Model = "tts-1",
-                Input = text,
-                Voice = voice,
-                Speed = speed,
-                ResponseFormat = "mp3"
+                model = "gpt-audio-1.5",
+                modalities = new[] { "text", "audio" },
+                audio = new { voice, format = "mp3" },
+                messages = new[]
+                {
+                    new { role = "system", content = "Read the user message aloud, word for word. Do not answer it and do not add anything." },
+                    new { role = "user", content = text }
+                }
             };
 
-            var json = JsonSerializer.Serialize(requestData, new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
-            });
-
-            var content = new StringContent(json, Encoding.UTF8, "application/json");
-            var response = await _httpClient.PostAsync($"{_baseUrl}/audio/speech", content);
-
+            var content = new StringContent(JsonSerializer.Serialize(requestData), Encoding.UTF8, "application/json");
+            var response = await _httpClient.PostAsync($"{_baseUrl}/chat/completions", content);
             response.EnsureSuccessStatusCode();
 
-            var audioContent = await response.Content.ReadAsByteArrayAsync();
+            using var reply = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var audioContent = reply.RootElement.GetProperty("choices")[0].GetProperty("message")
+                .GetProperty("audio").GetProperty("data").GetBytesFromBase64();
 
             _logger.LogDebug("Speech generated successfully, size={Size}", audioContent.Length);
             return audioContent;
@@ -177,7 +176,7 @@ public class OpenAIClient : IOpenAIClient
 
             var requestData = new OpenAIChatCompletionRequest
             {
-                Model = "gpt-4o",
+                Model = _config.Api.OpenAiModel,
                 Messages = new List<ChatMessage>
                 {
                     new()

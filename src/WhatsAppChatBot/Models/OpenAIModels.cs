@@ -16,8 +16,11 @@ public class OpenAIChatCompletionRequest
     [JsonPropertyName("tool_choice")]
     public string? ToolChoice { get; set; }
 
-    [JsonPropertyName("max_tokens")]
+    [JsonPropertyName("max_completion_tokens")]
     public int? MaxTokens { get; set; }
+
+    [JsonPropertyName("reasoning_effort")]
+    public string ReasoningEffort { get; set; } = "none";
 
     [JsonPropertyName("temperature")]
     public double? Temperature { get; set; }
@@ -132,24 +135,6 @@ public class TranscriptionRequest
 {
     [JsonPropertyName("model")]
     public string Model { get; set; } = string.Empty;
-
-    [JsonPropertyName("response_format")]
-    public string ResponseFormat { get; set; } = string.Empty;
-}
-
-public class TextToSpeechRequest
-{
-    [JsonPropertyName("model")]
-    public string Model { get; set; } = string.Empty;
-
-    [JsonPropertyName("input")]
-    public string Input { get; set; } = string.Empty;
-
-    [JsonPropertyName("voice")]
-    public string Voice { get; set; } = string.Empty;
-
-    [JsonPropertyName("speed")]
-    public double Speed { get; set; } = 1.0;
 
     [JsonPropertyName("response_format")]
     public string ResponseFormat { get; set; } = string.Empty;
