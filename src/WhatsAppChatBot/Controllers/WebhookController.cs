@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using WhatsAppChatBot.Bot;
 using WhatsAppChatBot.Config;
@@ -9,6 +11,8 @@ namespace WhatsAppChatBot.Controllers;
 [Route("/")]
 public class WebhookController : ControllerBase
 {
+    private const string SendTokenNeeded = "Set SEND_TOKEN and send it as \"Authorization: Bearer <token>\"";
+
     private readonly IChatBot _chatBot;
     private readonly BotConfig _config;
     private readonly ILogger<WebhookController> _logger;
@@ -80,6 +84,11 @@ public class WebhookController : ControllerBase
     [HttpPost("message")]
     public async Task<IActionResult> SendMessage([FromBody] SendMessageRequest request)
     {
+        if (!CanSend())
+        {
+            return Unauthorized(new { error = SendTokenNeeded });
+        }
+
         try
         {
             await _chatBot.SendMessageAsync(request);
@@ -95,6 +104,11 @@ public class WebhookController : ControllerBase
     [HttpGet("sample")]
     public async Task<IActionResult> Sample()
     {
+        if (!CanSend())
+        {
+            return Unauthorized(new { error = SendTokenNeeded });
+        }
+
         try
         {
             var device = await LoadDeviceAsync();
@@ -158,6 +172,15 @@ public class WebhookController : ControllerBase
             _logger.LogError(ex, "Failed to download file: {FileId}", fileId);
             return StatusCode(500, new { error = "Failed to download file" });
         }
+    }
+
+    // Only who knows the SEND_TOKEN password can send messages from your number
+    private bool CanSend()
+    {
+        var token = _config.Server.SendToken;
+        return !string.IsNullOrEmpty(token) && CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(Request.Headers.Authorization.ToString()),
+            Encoding.UTF8.GetBytes($"Bearer {token}"));
     }
 
     private async Task<WassengerDevice?> LoadDeviceAsync()

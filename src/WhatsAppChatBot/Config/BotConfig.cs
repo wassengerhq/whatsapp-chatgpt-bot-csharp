@@ -77,6 +77,7 @@ public class ServerConfig
     public string? Device { get; set; }
     public string? WebhookUrl { get; set; }
     public string? NgrokToken { get; set; }
+    public string? SendToken { get; set; }
     public bool Production { get; set; } = false;
 }
 
@@ -138,6 +139,7 @@ public static class BotConfigExtensions
                 Device = Environment.GetEnvironmentVariable("DEVICE"),
                 WebhookUrl = Environment.GetEnvironmentVariable("WEBHOOK_URL"),
                 NgrokToken = Environment.GetEnvironmentVariable("NGROK_TOKEN"),
+                SendToken = Environment.GetEnvironmentVariable("SEND_TOKEN"),
                 Production = Environment.GetEnvironmentVariable("PRODUCTION")?.ToLower() == "true"
             }
         };

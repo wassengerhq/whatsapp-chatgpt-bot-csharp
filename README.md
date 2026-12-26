@@ -99,6 +99,10 @@ OPENAI_MODEL=gpt-6-luna
 # Required for local development: Ngrok auth token
 NGROK_TOKEN=your_ngrok_token_here
 
+# Optional: password for POST /message and GET /sample, which send messages from your number
+# Send it as an "Authorization: Bearer <password>" header. Use a long random one with plain letters and numbers. If empty, both are closed
+SEND_TOKEN=
+
 # Optional: Specific WhatsApp device ID
 DEVICE=
 
@@ -407,6 +411,7 @@ curl -X POST http://localhost:8080/webhook \
 ### Send Message Test
 ```bash
 curl -X POST http://localhost:8080/message \
+  -H "Authorization: Bearer $SEND_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "phone": "1234567890",
@@ -500,8 +505,8 @@ public class LimitsConfig
 
 - `GET /` - Bot information and status
 - `POST /webhook` - Webhook for incoming WhatsApp messages
-- `POST /message` - Send message endpoint
-- `GET /sample` - Send sample message
+- `POST /message` - Send message endpoint (needs `SEND_TOKEN`)
+- `GET /sample` - Send sample message (needs `SEND_TOKEN`)
 - `GET /files/{id}` - Temporary file downloads
 
 ### Swagger Documentation
