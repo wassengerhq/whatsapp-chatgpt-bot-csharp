@@ -337,7 +337,9 @@ This script validates:
    curl http://localhost:8080/
 
    # Webhook test
-   curl -X POST http://localhost:8080/webhook \
+   # Uses the API_KEY of your shell: run `export API_KEY=...` first
+   TOKEN=$(printf webhook | openssl dgst -sha256 -hmac "$API_KEY" | sed 's/.* //')
+   curl -X POST "http://localhost:8080/webhook?token=$TOKEN" \
      -H "Content-Type: application/json" \
      -d '{"event":"message:in:new","data":{...}}'
    ```

@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Options;
 
+using System.Security.Cryptography;
+using System.Text;
+
 namespace WhatsAppChatBot.Config;
 
 public class BotConfig
@@ -144,6 +147,11 @@ public static class BotConfigExtensions
             }
         };
     }
+
+    // Secret in the webhook address, so nobody else can send made-up messages to the bot.
+    // It comes from the API key: there is nothing to set.
+    public static string GetWebhookToken(this BotConfig config) =>
+        Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(config.Api.ApiKey), Encoding.UTF8.GetBytes("webhook"))).ToLowerInvariant();
 
     public static void ValidateConfig(this BotConfig config)
     {

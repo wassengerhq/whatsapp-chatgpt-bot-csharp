@@ -44,6 +44,12 @@ public class WebhookController : ControllerBase
     [HttpPost("webhook")]
     public Task<IActionResult> Webhook([FromBody] WebhookMessage body)
     {
+        if (!IsFromWassenger())
+        {
+            _logger.LogWarning("Refused a webhook call without the right token. If messages stop arriving, restart the bot so that it registers its address again");
+            return Task.FromResult<IActionResult>(Unauthorized(new { error = "Invalid webhook token" }));
+        }
+
         try
         {
             _logger.LogDebug("Received webhook: {Event}", body.Event);
@@ -173,6 +179,11 @@ public class WebhookController : ControllerBase
             return StatusCode(500, new { error = "Failed to download file" });
         }
     }
+
+    // Only Wassenger knows the token, because the bot registers its webhook address with it
+    private bool IsFromWassenger() => CryptographicOperations.FixedTimeEquals(
+        Encoding.UTF8.GetBytes(Request.Query["token"].ToString()),
+        Encoding.UTF8.GetBytes(_config.GetWebhookToken()));
 
     // Only who knows the SEND_TOKEN password can send messages from your number
     private bool CanSend()

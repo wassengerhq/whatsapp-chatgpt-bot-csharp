@@ -180,6 +180,8 @@ Edit `src/WhatsAppChatBot/Config/BotConfig.cs` to customize:
 
 3. **Make sure your server can receive POST requests at `/webhook`**
 
+The webhook address carries a secret token made from your API key, so nobody else can send made-up messages to the bot. Keep the address private, and hide the token before you share your server logs. The bot registers it when it starts: restart it if you change the API key.
+
 ## Deployment
 
 You can deploy this bot to any cloud platform that supports .NET 8.
@@ -396,7 +398,9 @@ curl http://localhost:8080/
 ### Webhook Test
 ```bash
 # Simulate a webhook request
-curl -X POST http://localhost:8080/webhook \
+# Uses the API_KEY of your shell: run `export API_KEY=...` first
+TOKEN=$(printf webhook | openssl dgst -sha256 -hmac "$API_KEY" | sed 's/.* //')
+curl -X POST "http://localhost:8080/webhook?token=$TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "event": "message:in:new",
@@ -504,7 +508,7 @@ public class LimitsConfig
 ## API Endpoints
 
 - `GET /` - Bot information and status
-- `POST /webhook` - Webhook for incoming WhatsApp messages
+- `POST /webhook` - Webhook for incoming WhatsApp messages (needs the token in its address)
 - `POST /message` - Send message endpoint (needs `SEND_TOKEN`)
 - `GET /sample` - Send sample message (needs `SEND_TOKEN`)
 - `GET /files/{id}` - Temporary file downloads

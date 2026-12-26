@@ -306,17 +306,25 @@ public class WassengerClient : IWassengerClient
     {
         try
         {
+            var urlWithToken = $"{webhookUrl}{(webhookUrl.Contains('?') ? '&' : '?')}token={_config.GetWebhookToken()}";
             var webhooks = JsonSerializer.Deserialize<List<WebhookRegistrationResponse>>(await _httpClient.GetStringAsync("webhooks?size=200"));
-            var existing = webhooks?.FirstOrDefault(w => w.Url == webhookUrl && w.Device?.Id == device.Id);
+            var existing = webhooks?.FirstOrDefault(w => w.Url == urlWithToken && w.Device?.Id == device.Id);
             if (existing != null)
             {
                 _logger.LogInformation("Webhook already exists: {Url}", webhookUrl);
                 return existing;
             }
 
+            // Delete the bot's own webhook with an old token, never the webhooks of other apps
+            foreach (var old in webhooks?.Where(w => w.Name == "Chatbot" && w.Device?.Id == device.Id
+                && w.Url.Split('?')[0] == webhookUrl.Split('?')[0]) ?? [])
+            {
+                (await _httpClient.DeleteAsync($"webhooks/{old.Id}")).EnsureSuccessStatusCode();
+            }
+
             var request = new WebhookRegistrationRequest
             {
-                Url = webhookUrl,
+                Url = urlWithToken,
                 Name = "Chatbot",
                 Events = new List<string> { "message:in:new" },
                 Device = device.Id

@@ -215,7 +215,7 @@ public class Program
                 throw new InvalidOperationException("Failed to register webhook in production mode");
             }
 
-            Console.WriteLine($"Using webhook endpoint in production mode: {webhook.Url}");
+            Console.WriteLine($"Using webhook endpoint in production mode: {webhookUrl}");
         }
         else
         {
@@ -232,7 +232,9 @@ public class Program
                 tunnelUrl = await ngrokTunnel.CreateAsync(config.Server.Port);
             }
 
-            var webhookUrl = $"{tunnelUrl}/webhook";
+            // The address may be given with or without the final /webhook
+            tunnelUrl = tunnelUrl.TrimEnd('/');
+            var webhookUrl = tunnelUrl.EndsWith("/webhook") ? tunnelUrl : $"{tunnelUrl}/webhook";
             var webhook = await wassengerClient.RegisterWebhookAsync(webhookUrl, device);
             if (webhook == null)
             {
