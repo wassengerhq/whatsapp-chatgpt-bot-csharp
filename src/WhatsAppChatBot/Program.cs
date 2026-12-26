@@ -44,8 +44,15 @@ public class Program
                 options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
             });
 
+        // A live send can take a while, and a repeated one would reach the customer twice
         builder.Services.AddHttpClient<IWassengerClient, WassengerClient>()
-            .AddStandardResilienceHandler();
+            .AddStandardResilienceHandler(options =>
+            {
+                options.Retry.ShouldHandle = _ => ValueTask.FromResult(false);
+                options.AttemptTimeout.Timeout = TimeSpan.FromSeconds(60);
+                options.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(90);
+                options.CircuitBreaker.SamplingDuration = TimeSpan.FromSeconds(120);
+            });
 
         // Register services
         builder.Services.AddSingleton<IMemoryStore, MemoryStore>();

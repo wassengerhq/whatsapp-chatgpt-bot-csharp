@@ -70,7 +70,7 @@ public class MemoryStore : IMemoryStore
 
     public Dictionary<string, object> GetState(string chatId)
     {
-        return _state.GetValueOrDefault(chatId, new Dictionary<string, object>());
+        return _state.TryGetValue(chatId, out var state) ? new Dictionary<string, object>(state) : new();
     }
 
     public void SetState(string chatId, Dictionary<string, object> state)

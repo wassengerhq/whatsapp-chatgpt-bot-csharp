@@ -68,7 +68,7 @@ public class ChatBot : IChatBot
 
             _memoryStore.IncrementMessageCount(chatId);
 
-            var body = await ExtractMessageBodyAsync(data);
+            var body = await ExtractMessageBodyAsync(data, device);
             _logger.LogInformation("Processing inbound message: chatId={ChatId}, type={Type}, bodyLength={BodyLength}",
                 chatId, data.Type, body.Length);
 
@@ -261,13 +261,13 @@ public class ChatBot : IChatBot
         }
     }
 
-    private async Task<string> ExtractMessageBodyAsync(MessageData data)
+    private async Task<string> ExtractMessageBodyAsync(MessageData data, WassengerDevice device)
     {
         var body = data.Body ?? string.Empty;
 
         if (data.Type == "audio" && !string.IsNullOrEmpty(data.Media?.Id))
         {
-            body = await TranscribeAudioAsync(data);
+            body = await TranscribeAudioAsync(data, device);
         }
 
         if (string.IsNullOrEmpty(body))
@@ -287,7 +287,7 @@ public class ChatBot : IChatBot
         return body[..Math.Min(body.Length, maxLength)].Trim();
     }
 
-    private async Task<string> TranscribeAudioAsync(MessageData data)
+    private async Task<string> TranscribeAudioAsync(MessageData data, WassengerDevice device)
     {
         try
         {
@@ -297,7 +297,7 @@ public class ChatBot : IChatBot
                 return string.Empty;
             }
 
-            var audioContent = await _wassengerClient.DownloadMediaAsync(mediaId);
+            var audioContent = await _wassengerClient.DownloadMediaAsync(mediaId, device);
             if (audioContent == null)
             {
                 return string.Empty;
@@ -437,28 +437,9 @@ public class ChatBot : IChatBot
         var messages = new List<ChatMessage>();
         var limit = _config.Limits.ChatHistoryLimit;
 
-        var messageList = new List<ConversationMessage>();
-        foreach (var kvp in chatMessages)
-        {
-            if (kvp.Value is JsonElement element)
-            {
-                try
-                {
-                    var msg = JsonSerializer.Deserialize<ConversationMessage>(element.GetRawText());
-                    if (msg != null)
-                    {
-                        messageList.Add(msg);
-                    }
-                }
-                catch
-                {
-                    // Skip invalid messages
-                }
-            }
-        }
-
         // Sort by date, limit, and reverse
-        messageList = messageList
+        var messageList = chatMessages.Values
+            .OfType<ConversationMessage>()
             .OrderByDescending(m => m.Date)
             .Take(limit)
             .OrderBy(m => m.Date)
@@ -506,16 +487,11 @@ public class ChatBot : IChatBot
                 _config.Features.Voice,
                 _config.Features.VoiceSpeed);
 
-            if (audioContent != null)
+            var fileId = audioContent != null ? await _wassengerClient.UploadAudioAsync(audioContent) : null;
+
+            if (fileId != null)
             {
-                var tempDir = _config.Server.TempPath;
-                Directory.CreateDirectory(tempDir);
-
-                var audioFile = Path.Combine(tempDir, $"{Guid.NewGuid()}.mp3");
-                await File.WriteAllBytesAsync(audioFile, audioContent);
-
-                messageData.Media = audioFile;
-                messageData.Message = string.Empty;
+                messageData.Media = new OutboundMedia { File = fileId };
             }
             else
             {

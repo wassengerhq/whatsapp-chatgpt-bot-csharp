@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using Polly.Timeout;
 using WhatsAppChatBot.Config;
 using WhatsAppChatBot.Models;
 using WhatsAppChatBot.Services;
@@ -19,11 +21,15 @@ public interface IWassengerClient
     Task AssignChatToAgentAsync(MessageData data, WassengerDevice device, string agentId);
     Task<WebhookRegistrationResponse?> RegisterWebhookAsync(string webhookUrl, WassengerDevice device);
     Task SendTypingStateAsync(MessageData data, WassengerDevice device, string action = "typing");
-    Task<byte[]?> DownloadMediaAsync(string mediaId);
+    Task<string?> UploadAudioAsync(byte[] audioContent);
+    Task<byte[]?> DownloadMediaAsync(string mediaId, WassengerDevice device);
 }
 
 public class WassengerClient : IWassengerClient
 {
+    // The API refuses a message whose optional fields are null
+    private static readonly JsonSerializerOptions SkipNulls = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+
     private readonly HttpClient _httpClient;
     private readonly BotConfig _config;
     private readonly IMemoryStore _memoryStore;
@@ -44,7 +50,7 @@ public class WassengerClient : IWassengerClient
             new AuthenticationHeaderValue("Bearer", config.Api.ApiKey);
         _httpClient.DefaultRequestHeaders.Accept.Add(
             new MediaTypeWithQualityHeaderValue("application/json"));
-        _httpClient.BaseAddress = new Uri(config.Api.ApiBaseUrl);
+        _httpClient.BaseAddress = new Uri(config.Api.ApiBaseUrl.TrimEnd('/') + "/");
     }
 
     public async Task<ApiResponse<object>> SendMessageAsync(SendMessageRequest data)
@@ -67,10 +73,10 @@ public class WassengerClient : IWassengerClient
                     enqueue = "never"
                 };
 
-                var json = JsonSerializer.Serialize(requestData);
+                var json = JsonSerializer.Serialize(requestData, SkipNulls);
                 var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-                var response = await _httpClient.PostAsync("/messages", content);
+                var response = await _httpClient.PostAsync("messages", content);
                 response.EnsureSuccessStatusCode();
 
                 var responseJson = await response.Content.ReadAsStringAsync();
@@ -78,6 +84,12 @@ public class WassengerClient : IWassengerClient
 
                 _logger.LogDebug("Message sent successfully");
                 return new ApiResponse<object> { Success = true, Data = result };
+            }
+            catch (TimeoutRejectedException ex)
+            {
+                // It may have been delivered: trying again could send it twice
+                _logger.LogError(ex, "No answer in time when sending the message");
+                return new ApiResponse<object> { Success = false, Error = "No answer in time" };
             }
             catch (Exception ex)
             {
@@ -104,7 +116,7 @@ public class WassengerClient : IWassengerClient
                 return cachedDevice;
             }
 
-            var url = string.IsNullOrEmpty(deviceId) ? "/devices" : $"/devices/{deviceId}";
+            var url = string.IsNullOrEmpty(deviceId) ? "devices" : $"devices/{deviceId}";
             var response = await _httpClient.GetAsync(url);
             response.EnsureSuccessStatusCode();
 
@@ -148,7 +160,7 @@ public class WassengerClient : IWassengerClient
                 return cachedMembers;
             }
 
-            var response = await _httpClient.GetAsync($"/chat/{device.Id}/members");
+            var response = await _httpClient.GetAsync($"devices/{device.Id}/team");
             response.EnsureSuccessStatusCode();
 
             var responseJson = await response.Content.ReadAsStringAsync();
@@ -178,7 +190,7 @@ public class WassengerClient : IWassengerClient
                 }
             }
 
-            var response = await _httpClient.GetAsync($"/chat/{device.Id}/labels");
+            var response = await _httpClient.GetAsync($"devices/{device.Id}/labels");
             response.EnsureSuccessStatusCode();
 
             var responseJson = await response.Content.ReadAsStringAsync();
@@ -208,13 +220,13 @@ public class WassengerClient : IWassengerClient
                     var createRequest = new CreateLabelRequest
                     {
                         Name = labelName,
-                        Color = "#007bff"
+                        Color = "pool"
                     };
 
                     var json = JsonSerializer.Serialize(createRequest);
                     var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-                    var response = await _httpClient.PostAsync($"/chat/{device.Id}/labels", content);
+                    var response = await _httpClient.PostAsync($"devices/{device.Id}/labels", content);
                     response.EnsureSuccessStatusCode();
 
                     _logger.LogDebug("Created label: {LabelName}", labelName);
@@ -235,12 +247,10 @@ public class WassengerClient : IWassengerClient
         try
         {
             var chatId = data.Chat.Id;
-            var request = new UpdateChatLabelsRequest { Labels = labels };
-
-            var json = JsonSerializer.Serialize(request);
+            var json = JsonSerializer.Serialize(labels);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PatchAsync($"/chat/{device.Id}/chats/{chatId}/labels", content);
+            var response = await _httpClient.PatchAsync($"chat/{device.Id}/chats/{chatId}/labels?upsert=true", content);
             response.EnsureSuccessStatusCode();
 
             _logger.LogDebug("Updated chat labels: {ChatId}, labels: {Labels}", chatId, string.Join(", ", labels));
@@ -256,12 +266,10 @@ public class WassengerClient : IWassengerClient
         try
         {
             var chatId = data.Chat.Id;
-            var request = new UpdateChatMetadataRequest { Metadata = metadata };
-
-            var json = JsonSerializer.Serialize(request);
+            var json = JsonSerializer.Serialize(metadata);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PatchAsync($"/chat/{device.Id}/chats/{chatId}/metadata", content);
+            var response = await _httpClient.PatchAsync($"chat/{device.Id}/contacts/{chatId}/metadata", content);
             response.EnsureSuccessStatusCode();
 
             _logger.LogDebug("Updated chat metadata: {ChatId}", chatId);
@@ -282,7 +290,7 @@ public class WassengerClient : IWassengerClient
             var json = JsonSerializer.Serialize(request);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PatchAsync($"/chat/{device.Id}/chats/{chatId}/owner", content);
+            var response = await _httpClient.PatchAsync($"chat/{device.Id}/chats/{chatId}/owner", content);
             response.EnsureSuccessStatusCode();
 
             _logger.LogInformation("Assigned chat {ChatId} to agent {AgentId}", chatId, agentId);
@@ -298,7 +306,13 @@ public class WassengerClient : IWassengerClient
     {
         try
         {
-            await Task.Delay(1000); // Wait a bit before registering
+            var webhooks = JsonSerializer.Deserialize<List<WebhookRegistrationResponse>>(await _httpClient.GetStringAsync("webhooks?size=200"));
+            var existing = webhooks?.FirstOrDefault(w => w.Url == webhookUrl && w.Device?.Id == device.Id);
+            if (existing != null)
+            {
+                _logger.LogInformation("Webhook already exists: {Url}", webhookUrl);
+                return existing;
+            }
 
             var request = new WebhookRegistrationRequest
             {
@@ -311,7 +325,7 @@ public class WassengerClient : IWassengerClient
             var json = JsonSerializer.Serialize(request);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PostAsync("/webhooks", content);
+            var response = await _httpClient.PostAsync("webhooks", content);
             response.EnsureSuccessStatusCode();
 
             var responseJson = await response.Content.ReadAsStringAsync();
@@ -341,7 +355,7 @@ public class WassengerClient : IWassengerClient
             var json = JsonSerializer.Serialize(request);
             var content = new StringContent(json, Encoding.UTF8, "application/json");
 
-            var response = await _httpClient.PostAsync($"/chat/{device.Id}/typing", content);
+            var response = await _httpClient.PostAsync($"chat/{device.Id}/typing", content);
             response.EnsureSuccessStatusCode();
         }
         catch (Exception ex)
@@ -350,11 +364,33 @@ public class WassengerClient : IWassengerClient
         }
     }
 
-    public async Task<byte[]?> DownloadMediaAsync(string mediaId)
+    public async Task<string?> UploadAudioAsync(byte[] audioContent)
     {
         try
         {
-            var response = await _httpClient.GetAsync($"/media/{mediaId}");
+            using var form = new MultipartFormDataContent();
+            using var file = new ByteArrayContent(audioContent);
+            file.Headers.ContentType = new MediaTypeHeaderValue("audio/mpeg");
+            form.Add(file, "file", "reply.mp3");
+
+            var response = await _httpClient.PostAsync("files?format=ptt&expiration=7d", form);
+            response.EnsureSuccessStatusCode();
+
+            using var files = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return files.RootElement[0].GetProperty("id").GetString();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to upload audio");
+            return null;
+        }
+    }
+
+    public async Task<byte[]?> DownloadMediaAsync(string mediaId, WassengerDevice device)
+    {
+        try
+        {
+            var response = await _httpClient.GetAsync($"chat/{device.Id}/files/{mediaId}/download");
             response.EnsureSuccessStatusCode();
 
             return await response.Content.ReadAsByteArrayAsync();

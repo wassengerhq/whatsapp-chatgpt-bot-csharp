@@ -17,7 +17,7 @@ public class MessageData
     public string Id { get; set; } = string.Empty;
 
     [JsonPropertyName("body")]
-    public string Body { get; set; } = string.Empty;
+    public string? Body { get; set; } // null in a voice message
 
     [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
@@ -80,6 +80,15 @@ public class MediaInfo
     public string? Url { get; set; }
 }
 
+public class OutboundMedia
+{
+    [JsonPropertyName("file")]
+    public string File { get; set; } = string.Empty;
+
+    [JsonPropertyName("format")]
+    public string Format { get; set; } = "ptt";
+}
+
 public class SendMessageRequest
 {
     [JsonPropertyName("phone")]
@@ -92,7 +101,7 @@ public class SendMessageRequest
     public string Device { get; set; } = string.Empty;
 
     [JsonPropertyName("media")]
-    public string? Media { get; set; }
+    public OutboundMedia? Media { get; set; }
 
     [JsonPropertyName("reference")]
     public string? Reference { get; set; }

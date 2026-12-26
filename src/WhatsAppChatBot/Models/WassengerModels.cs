@@ -83,18 +83,6 @@ public class CreateLabelRequest
     public string Color { get; set; } = string.Empty;
 }
 
-public class UpdateChatLabelsRequest
-{
-    [JsonPropertyName("labels")]
-    public List<string> Labels { get; set; } = new();
-}
-
-public class UpdateChatMetadataRequest
-{
-    [JsonPropertyName("metadata")]
-    public List<MetadataItem> Metadata { get; set; } = new();
-}
-
 public class MetadataItem
 {
     [JsonPropertyName("key")]
@@ -125,6 +113,12 @@ public class WebhookRegistrationRequest
     public string Device { get; set; } = string.Empty;
 }
 
+public class WebhookDevice
+{
+    [JsonPropertyName("id")]
+    public string Id { get; set; } = string.Empty;
+}
+
 public class WebhookRegistrationResponse
 {
     [JsonPropertyName("id")]
@@ -132,6 +126,9 @@ public class WebhookRegistrationResponse
 
     [JsonPropertyName("url")]
     public string Url { get; set; } = string.Empty;
+
+    [JsonPropertyName("device")]
+    public WebhookDevice? Device { get; set; }
 
     [JsonPropertyName("name")]
     public string Name { get; set; } = string.Empty;
